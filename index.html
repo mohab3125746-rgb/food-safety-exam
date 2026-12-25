@@ -1,0 +1,91 @@
+<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>امتحان التدريب</title><style>body{font-family:Cairo,Tahoma,sans-serif;background:#fbfaf6;color:#1d2733;max-width:600px;margin:auto;padding:16px;line-height:1.8;white-space:pre-line}h2,h3{color:#0b3d6e;border-bottom:3px solid #c9a227}img{max-width:100%;display:block}input,select,textarea,button{width:100%;box-sizing:border-box;font:inherit;padding:10px;margin:4px 0 16px;border:1px solid #cbd5e1;border-radius:8px}textarea{min-height:120px}button{background:#0b3d6e;color:#fff}</style></head><body><div id="a"></div><script>
+// رابط تطبيق الويب
+var API = 'https://script.google.com/macros/s/AKfycbz0IeoBLvf5ivpjkddrlucHRrs_sH1w31sNofDDHcvitKWpOR3awOy1zpr_cWbvtWg8/exec';
+function call(fn, args) {
+  return fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args || [] }) })
+    .then(function (r) { return r.json(); }, function () { throw new Error('تعذر الاتصال، تأكد من الإنترنت وحاول تاني'); })
+    .then(function (o) { if (o.error) throw new Error(o.error); return o.data; });
+}
+var google = { script: { get run() {
+  var ok, fail, r = { withSuccessHandler: function (f) { ok = f; return r; }, withFailureHandler: function (f) { fail = f; return r; } };
+  ['verify', 'start', 'submit'].forEach(function (n) { r[n] = function () { call(n, [].slice.call(arguments)).then(ok, fail); }; });
+  return r;
+} } };
+var D;
+document.getElementById('a').textContent = 'جاري التحميل...';
+function client_() {
+  var app = document.getElementById('a');
+  function el(t, x) { var e = document.createElement(t); if (x) e.textContent = x; app.appendChild(e); return e; }
+  function field(t, label, opts) {
+    el('label', label); var e = el(t);
+    if (opts) [''].concat(opts).forEach(function (o) { var p = document.createElement('option'); p.value = o; p.textContent = o || 'اختار'; e.appendChild(p); });
+    return e;
+  }
+  function screen(title) { app.textContent = ''; window.scrollTo(0, 0);
+    if (D.logo) { var l = el('img'); l.src = D.logo; l.alt = D.c; l.style.cssText = 'height:80px;margin:0 auto'; }
+    el('h2', title); }
+  function btn(label, fn) { var b = el('button', label); b.onclick = function () { fn(b); }; return b; }
+  function server(b, done) {
+    b.disabled = true;
+    return google.script.run.withSuccessHandler(done).withFailureHandler(function (e) { b.disabled = false; alert(e.message); });
+  }
+  function val(x) { return x.value.trim(); }
+  /* صورة للمعاينة: canvas بدون قائمة تنزيل */
+  function pic(src) {
+    var c = el('canvas'), img = new Image();
+    c.style.cssText = 'width:100%;display:block;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none';
+    c.oncontextmenu = function (e) { e.preventDefault(); };
+    img.onload = function () {
+      var w = Math.min(img.width, 1200), h = Math.round(img.height * w / img.width), g = c.getContext('2d');
+      c.width = w; c.height = h; g.drawImage(img, 0, 0, w, h);
+    };
+    img.src = src;
+  }
+  screen(D.t); el('p', D.c);
+  var name = field('input', 'الاسم بالكامل'), nameErr = el('p'), job = field('select', 'الوظيفة', D.j), br = field('select', 'الفرع', D.b);
+  el('h3', 'فيديو التدريب'); el('p', 'اتفرج على الفيديو كله قبل ما تكمل.');
+  var link = el('a', 'افتح الفيديو'); link.href = D.v; link.target = '_blank';
+  el('br'); var codes = field('input', 'اكتب الرقم الأول اللي ظهر في الفيديو');
+  el('br'); var code2 = field('input', 'اكتب الرقم الثاني اللي ظهر في الفيديو');
+  codes.inputMode = code2.inputMode = 'numeric';
+  nameErr.style.cssText = 'color:#b00020;margin:-12px 0 12px';
+  name.placeholder = 'الاسم رباعي';
+  btn('التالي', function (b) {
+    var parts = val(name).replace(/(^|\s)(عبد|أبو|ابو)\s+/g, '$1$2').replace(/\s+(الدين|الله)(?=\s|$)/g, '$1').split(/\s+/).filter(function (w) { return w.length > 1; });
+    nameErr.textContent = parts.length < 4 ? 'اكتب اسمك رباعي' : '';
+    if (parts.length < 4) return name.focus();
+    var u = { name: val(name), job: job.value, branch: br.value, codes: val(codes) + ' ' + val(code2) };
+    if (!val(codes) || !val(code2)) return alert('اكتب كل رقم في خانته.');
+    server(b, function (imgs) {
+      screen('أمثلة للتوضيح');
+      imgs.forEach(function (i) { el('h3', i.t); pic(i.src); });
+      btn('ابدأ الامتحان', function (b2) { server(b2, exam).start(u); });
+    }).verify(u);
+  });
+  function exam(p) {
+    screen('الامتحان'); el('p', 'اختر إجابة واحدة صحيحة لكل سؤال.');
+    var mcq = p.mcq.map(function (m) { return field('select', m.q, m.c); });
+    el('h3', 'ترتيب خطوات استخدام الجوانتي'); el('p', p.ord.q + '\nحط رقم 1 جنب أول خطوة، وهكذا.');
+    var nums = p.ord.c.map(function (x, i) { return String(i + 1); });
+    var ord = p.ord.c.map(function (x) { return field('select', x, nums); });
+    var img = p.img.map(function (src) { pic(src); return field('textarea', 'بص على الصورة كويس، واكتب كل الأخطاء اللي لاحظتها، وإيه التصرف الصح اللي كان المفروض يحصل.'); });
+    el('h3', 'موقف عملي'); el('p', 'اقرأ اللي حصل كويس، وطلع كل الغلطات، واكتب كان المفروض يتصرف إزاي وليه.');
+    var parts = p.cas.split('\n'), at = parts.findIndex(function (l) { return l.indexOf('جاوب على الآتي') === 0; });
+    el('p', parts.slice(0, at + 1).join('\n'));
+    var cas = parts.slice(at + 1).map(function (q) { return field('textarea', q); });
+    btn('تسليم', function (b) {
+      if (mcq.concat(ord, img, cas).some(function (x) { return !val(x); })) return alert('جاوب على كل الأسئلة');
+      var order = [];
+      ord.forEach(function (s, i) { order[s.value - 1] = p.ord.c[i]; });
+      if (Object.keys(order).length !== ord.length) {
+        alert('سؤال ترتيب الخطوات فيه خطوات واخدة نفس الرقم. ارجع لسؤال الترتيب وصححه.');
+        ord[0].scrollIntoView({ block: 'center' });
+        return;
+      }
+      server(b, function () { screen('تم التسليم'); el('p', 'النتيجة بعد المراجعة.'); })
+        .submit(p.id, { mcq: mcq.map(function (x) { return x.value; }), ord: order, img: img.map(val), cas: cas.map(function (x, i) { return (i + 1) + ') ' + val(x); }).join('\n\n') });
+    });
+  }
+}
+call('boot').then(function (d) { D = d; client_(); }, function (e) { document.getElementById('a').textContent = e.message; });
+</script></body></html>
